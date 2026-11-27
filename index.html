@@ -1,0 +1,27 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScoreForge OMR</title><style>body{font:16px system-ui;margin:0;background:#eef1f5;color:#172338}main{max-width:1000px;margin:auto;padding:20px}section{background:white;padding:20px;border-radius:14px;margin:14px 0}h1{margin:0}small{color:#596779}button,select,input{font:inherit;padding:9px}button{background:#174b83;color:white;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.5}#drop{border:2px dashed #8da6bd;padding:30px;text-align:center;border-radius:12px}progress{width:100%}pre{white-space:pre-wrap;overflow:auto;max-height:240px;font-size:12px}#compare{display:grid;grid-template-columns:1fr 1fr;gap:12px}img{max-width:100%}a{color:#174b83}label{display:inline-block;margin:8px}[hidden]{display:none!important}.table-wrap{overflow:auto;margin-top:.8rem}
+table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:.75rem;border-bottom:1px solid #dce3eb;vertical-align:top}
+thead{background:#eef3f8}.page-cell{white-space:nowrap}.engine-result{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:.35rem}
+.engine-result button,td button{padding:.35rem .55rem;font-size:.9rem}.status-failed{color:#a42620}.status-skipped{color:#825400}.status-success{color:#126044}
+#merged a{margin-right:1rem}#compare>div{min-width:0}#score,#original{width:100%;border:1px solid #dde5ef}@media(max-width:650px){#compare{grid-template-columns:1fr}}#compare.engraving-wide{grid-template-columns:minmax(0,1fr)}
+#compare.engraving-wide .source-pane{display:none}
+#compare.engraving-wide #score{display:block;width:min(100%,780px);margin-inline:auto}
+#engraving-tools{border-block:1px solid #dce3eb;margin:1rem 0}
+#engraving-tools p{padding-inline:.5rem}
+</style><main><h1>ScoreForge OMR</h1><small>ローカル楽譜認識 / v0.11</small><section id="remote-panel" hidden>
+<h2>認識PCへ接続</h2>
+<form id="remote-form">
+<label>Tailscale ServeのHTTPS URL <input id="remote-url" type="url" placeholder="https://pc.example.ts.net" required autocomplete="off"></label>
+<button type="submit">接続先を設定</button>
+</form>
+<p id="remote-message" aria-live="polite"></p>
+</section><section><div id="drop">PDF・画像をここへドロップ<br><input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff"><p id="name"></p></div><div id="engines"></div><p><small>AudiverisとHOMRを両方使うと、一意に照合できた小節でHOMRの臨時記号を補正し、補正前のMusicXMLも保存します。</small></p><label>解像度 <select id="dpi"><option>200</option><option selected>300</option><option>400</option></select> dpi</label><label>対象ページ <input id="range" placeholder="全ページ または 1,3-5"></label><label>認識モード <select id="recognition-mode"><option value="lite">軽量判定（モデル不要）</option><option value="smart">Qwen＋ルールで自動選別</option><option value="full">全ページを照合</option></select></label><small>Audiveris＋HOMRを選んだときに適用</small><p><button id="start">認識開始</button> <button id="cancel" disabled>中止</button></p><label><input id="skip-ink" type="checkbox" checked> 余白候補を保留</label><label><input id="scan-tuning" type="checkbox" checked> スキャン補正（五線の傾き・影）</label><label><input id="contrast" type="checkbox" checked> HOMRの未出力ページをコントラスト補正して再試行</label></section><section><h2>処理状況</h2><select id="history"><option value="">過去のジョブ</option></select> <button id="retry">指定ページを再認識</button><p id="state">待機中</p><progress id="progress" max="1" value="0"></progress><pre id="log"></pre></section><section><h2>認識結果</h2>
+<p id="summary" aria-live="polite"></p><p id="mobile-report" hidden><a id="mobile-review">スマホ用の判定結果を保存（HTML）</a></p>
+<label>ページ表示 <select id="filter"><option value="all">すべて</option><option value="review">要確認・余白候補</option></select></label>
+<button id="retry-pending" disabled>未出力ページを再認識</button>
+<div class="table-wrap"><table><thead><tr><th scope="col">ページ</th><th scope="col">状態と出力</th><th scope="col">操作</th></tr></thead><tbody id="results"></tbody></table></div>
+<p id="merged"></p><div id="engraving-tools" hidden>
+<label>レイアウト <select id="engraving-layout"><option value="standard">標準</option><option value="spacious">ゆったり</option><option value="compact">コンパクト</option><option value="recognized">認識時の配置</option></select></label>
+<label><input type="checkbox" id="engraving-headings"> 認識したページ見出し</label>
+<label><input type="checkbox" id="engraving-wide"> 浄書を全幅表示</label>
+<p><a id="engraving-print" target="_blank" rel="noopener">A4印刷・PDF保存</a>　<a id="engraving-xml">再浄書用MusicXML</a></p></div>
+<div id="compare"><div class="source-pane"><h3>原本</h3><img id="original" alt="原本プレビュー" hidden></div><div><h3>浄書プレビュー</h3><img id="score" alt="認識結果の五線譜" hidden><p><button id="prev">前</button> <span id="sheet"></span> <button id="next">次</button></p><details><summary>XML</summary><pre id="xml"></pre></details></div></div><small>再浄書では、音符を保ったまま段組みや間隔を整えます。</small><h3>Qwenの小節点検</h3><p id="qwen-model" aria-live="polite"></p><p><label>モデル <select id="qwen-choice" disabled><option>qwen3:4b</option></select></label> <button id="qwen-refresh">接続を確認</button> <button id="qwen-run" disabled>Qwenで点検</button></p><p><small>楽譜を表示してから実行します。拍数の確認候補と原譜での確認方法を表示します。</small></p><div id="qwen-review" aria-live="polite"></div><h3>臨時記号と音高の照合</h3><p><small>楽譜を表示すると、明示記号の数と、照合できた小節の音高差を表示します。差が出た箇所は原譜で確認してください。</small></p><div id="pitch-audit" aria-live="polite"></div><h3>小節順の差異</h3><pre id="diff"></pre></section></main><script src="./ui.js"></script></html>
